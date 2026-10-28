@@ -1,0 +1,37 @@
+# CMake 构建目录
+build/
+build-*/
+cmake-build-*/
+
+# CMake 生成文件
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# Qt Creator 用户配置
+*.user
+*.user.*
+
+# C++ 编译产物
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.a
+*.lib
+*.pdb
+
+# Qt 自动生成文件
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+
+# IDE 临时文件
+.vs/
+.vscode/
+
+# 日志
+*.log
+*.tmp
