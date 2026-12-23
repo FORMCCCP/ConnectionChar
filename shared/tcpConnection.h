@@ -1,6 +1,7 @@
 #pragma once
 
 #include <asio.hpp>
+#include "protocol.h"
 #include <functional>
 #include <deque>
 
@@ -13,7 +14,8 @@ public:
 
     asio::ip::tcp::socket& socket(){return m_socket;}    // 获取socket
 
-    void start(std::function<void(std::string)> onPacket);   // 启动
+    void start(std::function<void(Packet)> onPacket);   // 启动
+    void send(const Packet& packet);   // 发送数据包
 
 private:
     // 发送的队列元素
@@ -22,15 +24,19 @@ private:
     };
 
     void readHeader();// 读头部
+    void writeNext(); //写下一帧
 
 
-    asio::steady_timer m_writeTimer;    // 写超时计时器
+
     asio::ip::tcp::socket m_socket;     // socket(服务端/客户端)
+    asio::steady_timer m_writeTimer;    // 写超时计时器
     std::deque<Outgoing> m_pending;     // 待发送队列
 
-    std::string m_cachePayload;  // 缓存
+    std::array<char, 4> m_header;   // 消息的头部
+    std::string m_cachePayload;     // 缓存
 
-    std::function<void(std::string)> m_onPacket;   // 包处理回调
+    std::function<void(Packet)> m_onPacket;   // 消息包处理回调
+
 
     bool m_closed = false; // 关闭socket标志
     bool m_writing = false; // 正在写入的标志

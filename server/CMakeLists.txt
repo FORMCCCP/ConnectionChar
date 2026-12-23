@@ -23,6 +23,7 @@ qt_add_executable(appserver
     main.cpp
     ../shared/tcpConnection.cpp
     ../shared/tcpConnection.h
+    ../shared/protocol.h
     session.h
     session.cpp
 )

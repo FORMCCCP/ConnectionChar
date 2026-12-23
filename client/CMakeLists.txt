@@ -11,9 +11,7 @@ qt_standard_project_setup(REQUIRES 6.10)
 
 #连接 asio 第三方库
 set(ASIO_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/asio/include)
-
 add_library(asio INTERFACE)
-
 target_include_directories(asio INTERFACE
     ${ASIO_INCLUDE_DIR}
 )
@@ -28,6 +26,13 @@ qt_add_qml_module(appclient
     URI client
     QML_FILES
         Main.qml
+    SOURCES
+        chatclient.h chatclient.cpp
+        ../shared/tcpConnection.cpp ../shared/tcpConnection.h
+        ../shared/protocol.h
+        SOURCES chatbridge.h chatbridge.cpp
+        SOURCES chatstate.h chatstate.cpp
+        QML_FILES ChatPage.qml
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
@@ -41,9 +46,30 @@ set_target_properties(appclient PROPERTIES
     WIN32_EXECUTABLE TRUE
 )
 
+target_include_directories(appclient PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../shared
+)
+
 target_link_libraries(appclient
     PRIVATE Qt6::Quick asio
 )
+
+if(WIN32)
+    target_link_libraries(appclient PRIVATE ws2_32 wsock32)
+elseif(UNIX)
+    find_package(Threads REQUIRED)
+    target_link_libraries(appclient PRIVATE Threads::Threads)
+endif()
+
+
+if (MSVC)
+    target_compile_options(appclient PRIVATE /utf-8)
+elseif (MINGW)
+    target_compile_options(appclient PRIVATE -finput-charset=UTF-8 -fexec-charset=GBK)
+endif()
+
+
 
 install(TARGETS appclient
     BUNDLE DESTINATION .
