@@ -4,8 +4,10 @@
 #include "protocol.h"
 #include <functional>
 #include <deque>
+#include <memory>
+#include <array>
 
-
+// tcp连接，持有每个连接的socket
 class TcpConnection : public std::enable_shared_from_this<TcpConnection>{
 public:
 
@@ -14,7 +16,9 @@ public:
 
     asio::ip::tcp::socket& socket(){return m_socket;}    // 获取socket
 
-    void start(std::function<void(Packet)> onPacket);   // 启动
+    void start(std::function<void(Packet)> onPacket,
+               std::function<void(asio::error_code)> onError = {});   // 启动，可选连接错误回调
+    void close(); // 关闭连接
     void send(const Packet& packet);   // 发送数据包
 
 private:
@@ -23,8 +27,9 @@ private:
         std::string frame;  // 要发送的完整帧
     };
 
-    void readHeader();// 读头部
-    void writeNext(); //写下一帧
+    void fail(asio::error_code error); // 统一处理连接错误
+    void readHeader();  // 读头部
+    void writeNext();   // 写下一帧
 
 
 
@@ -36,7 +41,9 @@ private:
     std::string m_cachePayload;     // 缓存
 
     std::function<void(Packet)> m_onPacket;   // 消息包处理回调
+    std::function<void(asio::error_code)> m_onError; // 连接错误处理回调
 
+    std::shared_ptr<Outgoing> m_activeFrame; // 当前发送帧，异步操作期间保持有效
 
     bool m_closed = false; // 关闭socket标志
     bool m_writing = false; // 正在写入的标志

@@ -1,0 +1,157 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+Item {
+    id: loginPage
+
+    property var chatQML
+    property bool registration: false
+
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: 440
+        height: form.implicitHeight + 48
+        color: "white"
+        radius: 18
+        border.color: "#e3e8f0"
+        ColumnLayout {
+            id: form
+            anchors.fill: parent
+            anchors.margins: 24
+            spacing: 12
+            Label { text: loginPage.registration ? "创建账号" : "欢迎回来"; font.pixelSize: 25; font.bold: true; color: "#243751" }
+            Label { text: loginPage.registration ? "注册后登录，即可添加好友开始聊天" : "登录你的账号，与好友开始聊天"; color: "#8a95a6" }
+
+            Item { Layout.preferredHeight: 4 }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Rectangle {
+                    width: 8; height: 8; radius: 4
+                    // 根据连接状态显示绿、橙、红三种颜色
+                    color: chatQML.connected ? "#25a66e" : chatQML.connecting ? "#d97706" : "#e82121"
+                }
+                Label {
+                    text: chatQML.connectionStatus
+                    color: chatQML.connected ? "#25a66e" : chatQML.connecting ? "#d97706" : "#e82121"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                }
+                Button {
+                    id: connectButton
+                    visible: !chatQML.connected && !chatQML.connecting
+                    onClicked: chatQML.retryConnection()
+
+                    background: Rectangle {
+                           radius: 9
+                           border.color: "#3E94E5"
+                           border.width: 2
+
+                           color: connectButton.down ? "#0092D1"
+                                : connectButton.hovered ? "#1CABE9"
+                                : "#1A81AD"
+                       }
+
+                    contentItem: Text {
+                        text: "重新连接"
+                        font: connectButton.font
+                        color: connectButton.hovered ? "#07325A" : "#7CBCF8"
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+            }
+            TextField {
+                id: username;
+                placeholderText: "用户名";
+                visible: !loginPage.registration
+                maximumLength: 32;
+                Layout.fillWidth: true
+            }
+            TextField{
+                id: phonenumber
+                placeholderText: "输入手机号"
+                visible: loginPage.registration
+                maximumLength: 32;
+                Layout.fillWidth: true
+            }
+
+            TextField {
+                id: password
+                placeholderText: "密码"
+                echoMode: TextInput.Password
+                maximumLength: 128
+                Layout.fillWidth: true
+            }
+            TextField {
+                id: confirmation
+                visible: loginPage.registration
+                placeholderText: "再次输入密码"
+                echoMode: TextInput.Password
+                maximumLength: 128
+                Layout.fillWidth: true
+            }
+            Button {
+                id: loginButton
+                enabled: chatQML.connected
+                highlighted: true
+                Layout.fillWidth: true
+                hoverEnabled: true
+
+                background: Rectangle {
+                       radius: 8
+                       border.color: "#2879ae"
+                       border.width: 1
+
+                       color: loginButton.down ? "#92c3e5"
+                            : loginButton.hovered ? "#e2f2fc"
+                            : "#c9e2f3"
+                   }
+
+                contentItem: Text {
+                    text: loginPage.registration ? "注册" : "登录"
+                    font: loginButton.font
+                    color: "#243751"
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+            }
+            RowLayout{
+
+                Text{
+                    text:"找回密码"
+                    Layout.fillWidth: true
+                    color: "#243751"
+                    horizontalAlignment: Text.AlignRight
+                    MouseArea{
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                }
+                Text{
+                    text:"|"
+                    font.bold: true
+                    color: "#243751"
+                }
+
+                Text {
+                    text: loginPage.registration ? "返回登陆" : "注册账号"
+                    Layout.fillWidth: true
+                    color: "#243751"
+                    MouseArea{
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {loginPage.registration = !loginPage.registration;
+                                    password.clear();
+                                    confirmation.clear() }
+                    }
+                }
+            }
+        }
+    }
+}

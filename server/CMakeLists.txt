@@ -24,6 +24,7 @@ qt_add_executable(appserver
     ../shared/tcpConnection.cpp
     ../shared/tcpConnection.h
     ../shared/protocol.h
+    ../shared/sqliteFunctions.h
     session.h
     session.cpp
 )

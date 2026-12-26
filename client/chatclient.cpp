@@ -1,85 +1,151 @@
 #include "chatclient.h"
-#include <QDebug>
-ChatClient::ChatClient() {}
+#include <QDebug> // 在调试窗口输出连接失败原因
+#include <QString>
+#include <chrono> // 连接计时器使用的时间单位
+
+// 网络部分放在后台线程，启动网络线程
+ChatClient::ChatClient()
+    : m_thread([this]{
+        m_context.run();
+    }) {}
 
 ChatClient::~ChatClient(){
+    // 投递关闭任务后释放工作守卫，等待所有取消回调执行完毕
     disconnect();
+    m_work.reset();
+    if(m_thread.joinable())
+        m_thread.join();
 }
+
+
+void ChatClient::setConnectionCallback(std::function<void(ConnectionState)> cb){
+    // 通过同一执行器设置回调，避免跨线程访问。
+    asio::post(m_context, [this, cb = std::move(cb)]() mutable {
+        m_callback = std::move(cb);
+    });
+}
+
+
+void ChatClient::setState(ConnectionState state){
+    // 确定并通知当前连接的状态
+    auto old = m_state.exchange(state);
+    if(old != state  && m_callback) {
+        m_callback(state);
+    }
+}
+
+void ChatClient::closeConnection(){
+    // 清理上一次连接，真正关闭 socket
+    ++m_timerGeneration;
+    m_timer.cancel();
+    auto old = std::move(m_connection);
+    if(old) old->close();
+}
+
+void ChatClient::fail(std::string error){
+    qDebug() << "连接失败：" << QString::fromStdString(error);
+    closeConnection();
+    setState(ConnectionState::Failed);
+}
+
+void ChatClient::armTimeout(ConnectionState expected, int seconds, std::string error){
+    // 计时器绑定本次连接，避免旧连接的回调影响新连接。
+    auto connection = m_connection;
+    auto generation = ++m_timerGeneration;
+
+    m_timer.expires_after(std::chrono::seconds(seconds));   // 启动计时器
+
+    // 确保计时器、连接对象和连接状态均有效
+    m_timer.async_wait([this, connection, expected, generation, error = std::move(error)](asio::error_code ec){
+        if(!ec && m_connection == connection && m_state == expected && generation == m_timerGeneration){
+            fail(error);
+        }
+    });
+}
+
+
 
 void ChatClient::connectToSever(std::string address, unsigned short port){
     // 连接服务端
-    disconnect();
-    m_context.restart();
-    m_stopping = false;
 
+    // 投递到网络线程
     asio::post(m_context, [this, address = std::move(address), port]{
-        if(m_stopping) return;
+        if(m_state == ConnectionState::Connecting || m_state == ConnectionState::Connected){
+            return;
+        }
+        closeConnection();
+        setState(ConnectionState::Connecting);
 
-        asio::error_code error;
-        const auto ip = asio::ip::make_address(address, error);
-        if(error || port == 0) {return;}
+        asio::error_code ec;
+        auto ip = asio::ip::make_address(address, ec);
+        if(ec || !port){ fail("地址或端口非法"); return; }
+        // 建立处理网络连接和传输的共享指针
 
-        m_connection = std::make_shared<TcpConnection>(m_context);
+        auto connection = std::make_shared<TcpConnection>(m_context);
+        m_connection = connection;
 
-        // 连接计时器：超时说明客户端没有找到对于地址端口的服务端
-        m_connectionTimer.expires_after(std::chrono::seconds(5));
-        m_connectionTimer.async_wait([this](asio::error_code error){
-            if(!error)qDebug()<<"连接失败：服务器超时";
-        });
+        // 连接计时器：限制 TCP 建立连接的等待时间
+        armTimeout(ConnectionState::Connecting, 5, "TCP 连接超时");
+        connection->socket().async_connect({ip, port}, [this, connection](asio::error_code ec){
+            if(m_connection != connection || m_state != ConnectionState::Connecting) return;
+            if(ec){
+                fail("无法连接服务器: " + ec.message());
+                return;
+            }
 
-        m_connection->socket().async_connect(asio::ip::tcp::endpoint{ip, port}, [this](asio::error_code error){
-            if(error) qDebug()<<"连接失败：无法连接服务器";   // 找到服务端，但无法连接，error为空。
-            m_connectionTimer.cancel(); // 取消计时器
+            m_timer.cancel();
 
-            m_connectionTimer.expires_after(std::chrono::seconds(8));
-            m_connectionTimer.async_wait([this](asio::error_code error){
-                if(!error)
-                qDebug()<< "连接失败：服务器未就绪或响应超时";  // 服务器没有返回确认消息，无法确认通信可以正常使用
-            });
+
+            // 重新打开8秒计时器，等待服务器确认消息
+            armTimeout(ConnectionState::Connecting, 8, "服务器就绪超时");
+
+            std::weak_ptr<TcpConnection> weak = connection; // 弱指针
 
             // 启动读循环
-            m_connection->start([this](Packet packet){
-                qDebug()<<"启动读循环";
-                if(!m_serverConnected){
+            connection->start([this, weak](Packet packet){
+                auto current = weak.lock();
+                if(!current || m_connection != current) return;
+
+                if(m_state == ConnectionState::Connecting){
                     // 尝试连接服务端，连接成功返回ready消息
-                    if(packet.type != "ready") {return;}
-                    m_connectionTimer.cancel();
-                    qDebug()<<"服务器已就绪";
-                    m_serverConnected = true;
+                    if(packet.type != "ready"){
+                        fail("服务器就绪协议错误");
+                        return; }
+                    m_timer.cancel();
+                    setState(ConnectionState::Connected);
+                }
+                // 后续业务消息处理保留给登录和聊天模块。
+
+            }, [this, weak](asio::error_code error){
+                auto current = weak.lock();
+                if(current && m_connection == current){
+                    fail("连接断开: " + error.message());
                 }
             });
         });
     });
-
-
-    // 网络部分放在后台线程
-    m_workThread = std::thread([this]{m_context.run();});
 }
 
+
 void ChatClient::disconnect(){
-    // 停止接收新任务
-    m_context.stop();
-
-    // 唤醒所有阻塞的线程
-    if (m_workThread.joinable()) {
-        m_workThread.join(); // 等待线程安全退出
-    }
-
-    // 销毁连接
-    m_connection.reset();
+    // 仅主线程调用；异步清理，不阻塞界面，也不停止网络上下文。
+    asio::post(m_context, [this]{
+        closeConnection();
+        setState(ConnectionState::Disconnected);
+    });
 }
 
 bool ChatClient::sendText(const std::string& text){
-    std::lock_guard lock(m_submissionMutex);
-    Packet p{"","","","","","",text};// 打包消息
-    enqueue(p);// 推入发送队列
-    return true;
-}
+    if(m_state != ConnectionState::Connected ) return false;
 
-void ChatClient::enqueue(Packet packet){
-    asio::post(m_context, [this, packet = std::move(packet)](){
-        if(m_connection){
-            m_connection->send(packet);
+    Packet p{"","","","","","",text}; // 打包消息
+    // 推入发送队列，执行时再次检查连接状态
+
+    asio::post(m_context, [this, p = std::move(p)]{
+        if(m_state == ConnectionState::Connected  && m_connection){
+            m_connection->send(p);
         }
     });
+
+    return true; // 仅表示提交请求，不表示送达。
 }

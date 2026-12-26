@@ -32,7 +32,7 @@ qt_add_qml_module(appclient
         ../shared/protocol.h
         SOURCES chatbridge.h chatbridge.cpp
         SOURCES chatstate.h chatstate.cpp
-        QML_FILES ChatPage.qml
+        QML_FILES LoginPage.qml
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
