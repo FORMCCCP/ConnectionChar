@@ -16,9 +16,10 @@ public:
 
     asio::ip::tcp::socket& socket(){return m_socket;}    // 获取socket
 
-    void start(std::function<void(Packet)> onPacket,
-               std::function<void(asio::error_code)> onError = {});   // 启动，可选连接错误回调
+    // 启动。onPacket是处理包裹函数， onError是处理错误函数
+    void start(std::function<void(Packet)> onPacket, std::function<void(asio::error_code)> onError = {});
     void close(); // 关闭连接
+
     void send(const Packet& packet);   // 发送数据包
 
 private:
@@ -28,6 +29,7 @@ private:
     };
 
     void fail(asio::error_code error); // 统一处理连接错误
+
     void readHeader();  // 读头部
     void writeNext();   // 写下一帧
 
@@ -35,7 +37,8 @@ private:
 
     asio::ip::tcp::socket m_socket;     // socket(服务端/客户端)
     asio::steady_timer m_writeTimer;    // 写超时计时器
-    std::deque<Outgoing> m_pending;     // 待发送队列
+
+    std::deque<Outgoing> m_pending;     // 待消息发送队列
 
     std::array<char, 4> m_header;   // 消息的头部
     std::string m_cachePayload;     // 缓存

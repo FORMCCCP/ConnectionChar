@@ -12,10 +12,20 @@ Window {
         chat.retryConnection()
     }
 
-
-    LoginPage{
-        id:login
+    StackLayout{
+        id: stackLayoutId
         anchors.fill: parent
-        chatQML: chat
+        currentIndex: chat.accountId === "" ? 0 : 1
+
+
+        LoginPage{
+            id:login
+            chatQML: chat
+        }
+
+        HomePage{
+            id:home
+            chatQML: chat
+        }
     }
 }

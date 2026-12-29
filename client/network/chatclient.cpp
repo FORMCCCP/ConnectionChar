@@ -1,7 +1,7 @@
 #include "chatclient.h"
-#include <QDebug> // 在调试窗口输出连接失败原因
+#include <QDebug>
 #include <QString>
-#include <chrono> // 连接计时器使用的时间单位
+#include <chrono>
 
 // 网络部分放在后台线程，启动网络线程
 ChatClient::ChatClient()
@@ -24,6 +24,14 @@ void ChatClient::setConnectionCallback(std::function<void(ConnectionState)> cb){
         m_callback = std::move(cb);
     });
 }
+
+void ChatClient::setPacketCallback(std::function<void(Packet)> cb) {
+    // 设置包裹回调函数
+    asio::post(m_context, [this, cb = std::move(cb)]() mutable {
+        m_packets = std::move(cb);
+    });
+}
+
 
 
 void ChatClient::setState(ConnectionState state){
@@ -48,6 +56,9 @@ void ChatClient::fail(std::string error){
     setState(ConnectionState::Failed);
 }
 
+
+
+
 void ChatClient::armTimeout(ConnectionState expected, int seconds, std::string error){
     // 计时器绑定本次连接，避免旧连接的回调影响新连接。
     auto connection = m_connection;
@@ -63,9 +74,7 @@ void ChatClient::armTimeout(ConnectionState expected, int seconds, std::string e
     });
 }
 
-
-
-void ChatClient::connectToSever(std::string address, unsigned short port){
+void ChatClient::connectToServer(std::string address, unsigned short port){
     // 连接服务端
 
     // 投递到网络线程
@@ -114,7 +123,7 @@ void ChatClient::connectToSever(std::string address, unsigned short port){
                     m_timer.cancel();
                     setState(ConnectionState::Connected);
                 }
-                // 后续业务消息处理保留给登录和聊天模块。
+                else if (m_packets) m_packets(std::move(packet));
 
             }, [this, weak](asio::error_code error){
                 auto current = weak.lock();
@@ -136,16 +145,15 @@ void ChatClient::disconnect(){
 }
 
 bool ChatClient::sendText(const std::string& text){
-    if(m_state != ConnectionState::Connected ) return false;
+    return sendPacket(wire::packet(wire::Chat, {}, text));
+}
 
-    Packet p{"","","","","","",text}; // 打包消息
-    // 推入发送队列，执行时再次检查连接状态
 
-    asio::post(m_context, [this, p = std::move(p)]{
-        if(m_state == ConnectionState::Connected  && m_connection){
-            m_connection->send(p);
-        }
+bool ChatClient::sendPacket(Packet packet) {
+    if (m_state != ConnectionState::Connected) return false;
+    asio::post(m_context, [this, packet = std::move(packet)] {
+        if (m_connection && m_state == ConnectionState::Connected)
+            m_connection->send(packet);
     });
-
-    return true; // 仅表示提交请求，不表示送达。
+    return true; // 仅表示已提交，送达由业务回执确认
 }

@@ -63,7 +63,10 @@ void TcpConnection::readHeader(){
                 return;
             }
             Packet packet;
-            decodePacket(selfConnection->m_cachePayload, packet);   // 解码传来的消息
+            if (!decodePacket(selfConnection->m_cachePayload, packet)) {
+                selfConnection->fail(asio::error::invalid_argument);
+                return;
+            }
 
             auto handler = selfConnection->m_onPacket;
             if(handler) handler(std::move(packet));    // 用回调函数处理数据
@@ -74,18 +77,18 @@ void TcpConnection::readHeader(){
 }
 
 
-
-
 void TcpConnection::writeNext(){
     // 写下一帧
     if(m_closed || m_writing || m_pending.empty()) return;
-    m_writing = true;
+    m_writing = true;   // 正在写状态
+
     auto selfConnection = shared_from_this();
 
     // 保留原有队列结构，独立持有正在发送的帧，避免关闭连接时缓冲区失效
     auto outgoing = std::make_shared<Outgoing>(std::move(m_pending.front()));
     m_pending.pop_front();
     m_activeFrame = outgoing;
+
 
     m_writeTimer.expires_after(std::chrono::seconds(2));
     m_writeTimer.async_wait([selfConnection, outgoing](asio::error_code error){
@@ -94,18 +97,22 @@ void TcpConnection::writeNext(){
             selfConnection->fail(asio::error::timed_out);
     });
 
+    // 异步写入
     asio::async_write(m_socket, asio::buffer(outgoing->frame), [selfConnection, outgoing](asio::error_code error, std::size_t){
         if(selfConnection->m_closed) return;
-        selfConnection->m_writeTimer.cancel();
-        selfConnection->m_activeFrame.reset();
-        selfConnection->m_writing = false;
+
+        selfConnection->m_writeTimer.cancel();  // 取消倒计时
+        selfConnection->m_activeFrame.reset();  // 重置指针，无论消息是否发送成功
+        selfConnection->m_writing = false;      // 正在写状态结束
+
         if(error){
             selfConnection->fail(error); // 写入失败，通知上层
         }else{
-            selfConnection->writeNext();
+            selfConnection->writeNext();    // 进入下一步等待写入
         }
     });
 }
+
 
 // 主动关闭连接，取消计时器和未完成的网络操作
 void TcpConnection::close(){

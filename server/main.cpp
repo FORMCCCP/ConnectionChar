@@ -1,41 +1,23 @@
 #include <iostream>
 
-#include "asio.hpp"
-
-#include <functional>
-#include "session.h"
+#include "chatserver.h"
 
 int main()
 {
+    sqlite::Database database = nullptr;
 
-    try{
-        asio::io_context context;
-        asio::ip::tcp::acceptor listener(context);
+    int port = 8888;
+    if(port < 1 || port > 65535) throw std::invalid_argument("invalid port");
 
-        listener.open(asio::ip::tcp::v4());
-        listener.bind({asio::ip::tcp::v4(), static_cast<unsigned short>(8888)});
-        listener.listen();
-
-
-        std::function<void()> acceptNext;
-        acceptNext = [&]{
-            listener.async_accept([&](asio::error_code error, asio::ip::tcp::socket socket){
-                if(!error){
-                    std::cout << "有用户连接" << std::endl;
-                    std::make_shared<Session>(std::move(socket))->start();  // 一个共享指针就表示一个设备连接到服务端
-                }
-                if(listener.is_open()){
-                    acceptNext();
-                }
-            });
-        };
-
-        acceptNext();
-        std::cout << "服务端启动: ipv4, port 8888" << std::endl;
-
-        context.run();
-    }catch(const std::exception& e){
-        std::cout << e.what();
+    if(!sqlite::openSqlite(database, "server.db")){
         return 1;
     }
+
+    ChatServer server(static_cast<unsigned short>(port), database);
+    std::cout << "127.0.0.1:" << port << std::endl;
+
+    server.run();
+
+    sqlite3_close(database);
+    return 0;
 }

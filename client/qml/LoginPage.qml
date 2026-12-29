@@ -5,7 +5,7 @@ import QtQuick.Layouts
 Item {
     id: loginPage
 
-    property var chatQML
+    required property var chatQML
     property bool registration: false
 
 

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include <stdexcept>
-
+#include <optional>
 
 /*
 协议结构
@@ -63,10 +63,6 @@ inline std::uint32_t decodeSize(const char* data){
     return size;
 }
 
-
-
-
-
 // 拼接字段：将已经准备好的七个字段计算各自的长度前缀并将其拼接在一起
 inline std::string packFields(const std::vector<std::string>& fields){
     std::string result;
@@ -95,8 +91,6 @@ inline std::vector<std::string> unpackFields(const std::string& data, std::size_
     return result;
 }
 
-
-
 // 编码：把准备好的七个字段打包成完整的网络帧
 inline std::string encodePacket(const Packet& packet){
     std::string payload;// 帧体，不含长度前缀的所有字段
@@ -122,8 +116,6 @@ inline std::string encodePacket(const Packet& packet){
     return frame;
 }
 
-
-
 // 解码：把完好的消息（不含最外层的长度前缀）拆成各个完整的字段
 inline bool decodePacket(const std::string& payload, Packet& packet){
     if(payload.size() < packetMinSize || payload.size() > packetMaxSize) return false;  // 大小限制
@@ -143,4 +135,36 @@ inline bool decodePacket(const std::string& payload, Packet& packet){
         return false;
     }
     return true;
+}
+
+
+// 业务协议约定
+namespace wire {
+inline constexpr auto Ready = "ready";                      // 服务端准备好，客户端可以连接
+inline constexpr auto Code = "request_code";                // 请求验证码
+inline constexpr auto CodeResult = "code_result";           // 返回验证码需求
+inline constexpr auto Register = "register";                // 注册请求
+inline constexpr auto RegisterResult = "register_result";   // 返回注册结果
+inline constexpr auto Login = "login";                      // 请求登录
+inline constexpr auto LoginResult = "login_result";         // 返回登录结果
+inline constexpr auto Logout = "logout";                    // 登出
+inline constexpr auto LoggedOut = "logged_out";             // 返回登出结果
+inline constexpr auto Chat = "private_message";             // 私聊消息
+inline constexpr auto Ack = "message_ack";                  // 服务端确认受到并接受消息
+inline constexpr auto Delivered = "message_delivered";      // 消息已送达
+inline constexpr auto Read = "message_read";                // 消息已被读
+inline constexpr auto ReceiptAck = "receipt_ack";           // 确认收到送达和已读回执
+inline constexpr auto Sync = "sync_messages";               // 请求同步离线消息和回执
+
+// 用于附加信息
+inline constexpr auto Error = "error";                      // 操作失败
+inline constexpr auto Ok = "ok";                            // 操作成功
+
+inline constexpr std::size_t maxTextBytes = 8152;       // 文字消息的最大值
+
+
+// 创建数据包辅助函数
+inline Packet packet(std::string type, std::string id = {}, std::string body = {}, std::optional<bool> okError = std::nullopt) {
+    return {type, id, {}, {}, {}, okError.has_value() ? std::string() : (okError ? wire::Ok : wire::Error), body};
+}
 }

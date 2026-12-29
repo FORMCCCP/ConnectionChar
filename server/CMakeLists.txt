@@ -1,61 +1,60 @@
 cmake_minimum_required(VERSION 3.16)
-
-project(server LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-find_package(Qt6 REQUIRED COMPONENTS Core Quick)
+project(server LANGUAGES C CXX)
 
 
-#连接 asio 第三方库
-set(ASIO_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/asio/include)
+set(THIRD_PARTY "${CMAKE_CURRENT_SOURCE_DIR}/../third_party")
 
-add_library(asio INTERFACE)
+if(NOT TARGET asio)
+    add_library(asio INTERFACE)
+    target_include_directories(asio INTERFACE "${THIRD_PARTY}/asio/include")
+endif()
 
-target_include_directories(asio INTERFACE
-    ${ASIO_INCLUDE_DIR}
-)
+if(NOT TARGET sqlite3)
+    add_library(sqlite3 STATIC "${THIRD_PARTY}/sqlite/sqlite3.c")
+    target_include_directories(sqlite3 PUBLIC "${THIRD_PARTY}/sqlite")
+endif()
 
 
-
-qt_add_executable(appserver
+add_executable(appserver
     main.cpp
-    ../shared/tcpConnection.cpp
-    ../shared/tcpConnection.h
-    ../shared/protocol.h
-    ../shared/sqliteFunctions.h
-    session.h
-    session.cpp
+    network/chatserver.h network/chatserver.cpp
+    network/session.h network/session.cpp
+    network/sessionmanager.h network/sessionmanager.cpp
+
+    controller/accountcontroller.h controller/accountcontroller.cpp
+    controller/messagecontroller.h controller/messagecontroller.cpp
+    mapper/accountmapper.h mapper/accountmapper.cpp
+    mapper/messagemapper.h mapper/messagemapper.cpp
+    service/verificationservice.h service/verificationservice.cpp
+
+    ../shared/database/schema.h ../shared/database/sqliteFunctions.h
+    ../shared/entity/account.h ../shared/entity/conversation.h ../shared/entity/message.h
+    ../shared/network/protocol.h
+    ../shared/network/tcpConnection.h ../shared/network/tcpConnection.cpp
 )
 
 target_include_directories(appserver PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../shared
+    network controller mapper service
+    ../shared/database ../shared/entity ../shared/network
 )
 
-target_link_libraries(appserver
-    PRIVATE Qt6::Quick asio
-)
+target_compile_features(appserver PRIVATE cxx_std_17)
+target_link_libraries(appserver PRIVATE asio sqlite3)
+
 
 if(WIN32)
-    target_link_libraries(appserver PRIVATE ws2_32 wsock32)
+    target_compile_definitions(appserver PRIVATE _WIN32_WINNT=0x0A00)
+    target_link_libraries(appserver PRIVATE ws2_32 mswsock)
 elseif(UNIX)
     find_package(Threads REQUIRED)
-    target_link_libraries(appserver PRIVATE Threads::Threads)
+    target_link_libraries(appserver PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 endif()
 
 
-if (MSVC)
+if(MSVC)
     target_compile_options(appserver PRIVATE /utf-8)
-elseif (MINGW)
-    target_compile_options(appserver PRIVATE -finput-charset=UTF-8 -fexec-charset=GBK)
+elseif(MINGW)
+    target_compile_options(appserver PRIVATE -finput-charset=UTF-8 -fexec-charset=UTF-8)
 endif()
 
-
-include(GNUInstallDirs)
-install(TARGETS appserver
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
-
+install(TARGETS appserver)
