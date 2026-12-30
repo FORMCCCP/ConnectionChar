@@ -6,13 +6,32 @@ namespace schema {
 // 账号表
 inline constexpr auto accounts = R"(
 CREATE TABLE IF NOT EXISTS accounts(
-    id TEXT PRIMARY KEY AUTOINCREMENT,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     phone TEXT NOT NULL UNIQUE,
     nickname TEXT NOT NULL,
     salt TEXT NOT NULL,
     password_hash TEXT NOT NULL,
     created_at TEXT NOT NULL
 );)";
+
+inline constexpr auto initaccount = R"(
+INSERT INTO accounts(
+    id,
+    phone,
+    nickname,
+    salt,
+    password_hash,
+    created_at
+)
+VALUES(
+    '100000',
+    '18883846620',
+    '测试用户',
+    'f84dfcf6a0f14b0c185e965d81f24feb',
+    'f8bdfd3b408fba42c0ce20baccfe3e135b835a0cd320401052eee55c821fc413',
+    datetime('now')
+)
+)";
 
 // 中转消息表
 inline constexpr auto messages = R"(

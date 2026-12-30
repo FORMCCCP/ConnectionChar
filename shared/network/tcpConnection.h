@@ -44,7 +44,7 @@ private:
     std::string m_cachePayload;     // 缓存
 
     std::function<void(Packet)> m_onPacket;   // 消息包处理回调
-    std::function<void(asio::error_code)> m_onError; // 连接错误处理回调
+    std::function<void(asio::error_code)> m_onError; // 连接错误或断开连接处理回调
 
     std::shared_ptr<Outgoing> m_activeFrame; // 当前发送帧，异步操作期间保持有效
 

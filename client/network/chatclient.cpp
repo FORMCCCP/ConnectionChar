@@ -123,7 +123,7 @@ void ChatClient::connectToServer(std::string address, unsigned short port){
                     m_timer.cancel();
                     setState(ConnectionState::Connected);
                 }
-                else if (m_packets) m_packets(std::move(packet));
+                else if (m_packets) m_packets(std::move(packet));   // 执行回调函数
 
             }, [this, weak](asio::error_code error){
                 auto current = weak.lock();
@@ -144,9 +144,7 @@ void ChatClient::disconnect(){
     });
 }
 
-bool ChatClient::sendText(const std::string& text){
-    return sendPacket(wire::packet(wire::Chat, {}, text));
-}
+
 
 
 bool ChatClient::sendPacket(Packet packet) {

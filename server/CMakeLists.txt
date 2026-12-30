@@ -39,8 +39,17 @@ target_include_directories(appserver PRIVATE
 )
 
 target_compile_features(appserver PRIVATE cxx_std_17)
-target_link_libraries(appserver PRIVATE asio sqlite3)
 
+
+
+
+if(MSVC)
+    target_compile_options(appserver PRIVATE /utf-8)
+elseif(MINGW)
+    target_compile_options(appserver PRIVATE -finput-charset=UTF-8 -fexec-charset=UTF-8)
+endif()
+
+target_link_libraries(appserver PRIVATE asio sqlite3)
 
 if(WIN32)
     target_compile_definitions(appserver PRIVATE _WIN32_WINNT=0x0A00)
@@ -51,10 +60,22 @@ elseif(UNIX)
 endif()
 
 
-if(MSVC)
-    target_compile_options(appserver PRIVATE /utf-8)
-elseif(MINGW)
-    target_compile_options(appserver PRIVATE -finput-charset=UTF-8 -fexec-charset=UTF-8)
+if(MINGW)
+    set(OPENSSL_DIR "${THIRD_PARTY}/openssl/mingw64")
+
+    target_include_directories(appserver PRIVATE
+        "${OPENSSL_DIR}/include"
+    )
+
+    target_link_libraries(appserver PRIVATE
+        "${OPENSSL_DIR}/lib/libcrypto.a"
+        "${OPENSSL_DIR}/lib/libz.a"
+        ws2_32
+        crypt32
+    )
+else()
+    find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+    target_link_libraries(appserver PRIVATE OpenSSL::Crypto)
 endif()
 
 install(TARGETS appserver)

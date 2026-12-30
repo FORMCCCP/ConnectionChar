@@ -165,6 +165,19 @@ inline constexpr std::size_t maxTextBytes = 8152;       // 文字消息的最大
 
 // 创建数据包辅助函数
 inline Packet packet(std::string type, std::string id = {}, std::string body = {}, std::optional<bool> okError = std::nullopt) {
-    return {type, id, {}, {}, {}, okError.has_value() ? std::string() : (okError ? wire::Ok : wire::Error), body};
+    Packet p;
+    p.type = type;
+    p.id = id;
+    p.body = body;
+
+    if(okError.has_value()){
+        if(okError.value()){
+            p.metadata = wire::Ok;
+        }else{
+            p.metadata = wire::Error;
+        }
+    }
+
+    return p;
 }
 }

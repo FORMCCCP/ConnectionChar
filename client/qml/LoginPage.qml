@@ -8,6 +8,10 @@ Item {
     required property var chatQML
     property bool registration: false
 
+    function submitLogin(){
+        if(!loginButton.enabled) return
+        chatQML.login(username.text, password.text)
+    }
 
     Rectangle {
         anchors.centerIn: parent
@@ -65,15 +69,19 @@ Item {
             }
             TextField {
                 id: username;
-                placeholderText: "用户名";
+                placeholderText: "输入用户名或手机号";
                 visible: !loginPage.registration
+                enabled: !chatQML.accountBusy
                 maximumLength: 32;
                 Layout.fillWidth: true
+                // 按回车切换到密码输入
+                onAccepted: if(username.length !== 0)password.forceActiveFocus()
             }
             TextField{
                 id: phonenumber
                 placeholderText: "输入手机号"
                 visible: loginPage.registration
+                enabled: !chatQML.accountBusy
                 maximumLength: 32;
                 Layout.fillWidth: true
             }
@@ -84,6 +92,8 @@ Item {
                 echoMode: TextInput.Password
                 maximumLength: 128
                 Layout.fillWidth: true
+                // 按回车登录
+                onAccepted: loginPage.submitLogin()
             }
             TextField {
                 id: confirmation
@@ -93,12 +103,22 @@ Item {
                 maximumLength: 128
                 Layout.fillWidth: true
             }
+            Label{
+                Layout.fillWidth: true
+                text: chatQML.notice
+                visible:!loginPage.registration && text !== ""
+                color: "#b45309"
+                wrapMode: Text.Wrap
+            }
+
             Button {
                 id: loginButton
-                enabled: chatQML.connected
+                enabled: chatQML.connected && !loginPage.registration && !chatQML.accountBusy
                 highlighted: true
                 Layout.fillWidth: true
                 hoverEnabled: true
+
+                onClicked: loginPage.submitLogin()
 
                 background: Rectangle {
                        radius: 8
@@ -141,7 +161,9 @@ Item {
                 Text {
                     text: loginPage.registration ? "返回登陆" : "注册账号"
                     Layout.fillWidth: true
+                    enabled: !chatQML.accountBusy
                     color: "#243751"
+
                     MouseArea{
                         anchors.fill: parent
                         hoverEnabled: true

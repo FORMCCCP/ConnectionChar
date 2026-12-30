@@ -35,3 +35,7 @@ qrc_*.cpp
 # 日志
 *.log
 *.tmp
+
+# 保留项目自带的OpenSSL静态库
+!third_party/openssl/mingw64/lib/libcrypto.a
+!third_party/openssl/mingw64/lib/libz.a
