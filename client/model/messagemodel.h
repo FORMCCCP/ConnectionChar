@@ -7,11 +7,11 @@
 class MessageModel : public QAbstractListModel{
 public:
     enum Role {
-        Id = Qt::UserRole + 1,  // 好友账号
-        Sender,     // 发送者
-        Content,    // 内容正文
-        Time,       // 时间
-        Status      // 消息状态
+        Id = Qt::UserRole + 1,    // 消息编号
+        Sender,    // 发送者账号
+        Content,    // 消息正文
+        Time,    // 消息时间，单位为毫秒
+        Status    // 消息状态，对应 MessageStatus 的数值
     };
 
     // 返回列表中的消息条数

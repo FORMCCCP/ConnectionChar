@@ -17,7 +17,10 @@ private:
     // 校验账号或手机号和密码，成功后将账号绑定到当前会话
     void login(const std::shared_ptr<Session>& session, const Packet& packet);
 
-    // 检查手机号和验证码，注册成功后返回新账号
+    // 检查手机号是否已注册，再申请验证码并提示有效时间
+    void requestCode(const std::shared_ptr<Session>& session, const Packet& packet);
+
+    // 校验手机号、验证码、昵称和密码，创建账号后作废验证码并返回账号编号
     void registerAccount(const std::shared_ptr<Session>& session, const Packet& packet);
 
     AccountMapper& m_accounts;

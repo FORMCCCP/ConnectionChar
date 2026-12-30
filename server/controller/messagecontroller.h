@@ -25,6 +25,15 @@ private:
     // 将消息已送达或已读的状态通知发送者
     void notifySender(const Message& message);
 
+    // 按当前登录账号补发未送达的消息和未确认的回执
+    void sync(const std::shared_ptr<Session>& session);
+
+    // 核对当前会话是否属于接收方，再处理送达或已读回执
+    void handleReceipt(const std::shared_ptr<Session>& session, const Packet& request);
+
+    // 核对当前会话是否属于原发送方，再记录回执确认
+    void confirmReceipt(const std::shared_ptr<Session>& session, const Packet& request);
+
     MessageMapper& m_messages;
     AccountMapper& m_accounts;
     SessionManager& m_sessions;

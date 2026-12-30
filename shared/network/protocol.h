@@ -30,7 +30,7 @@
 
 struct Packet{
     std::string type;       // 消息类型
-    std::string id;         // 客户端生产的UUID，作为这条消息的唯一身份
+    std::string id;         // 请求编号或私聊消息编号，回包沿用原编号
     std::string sender;     // 发送者
     std::string recipient;  // 接收者
     std::string time;       // 消息时间
@@ -138,11 +138,27 @@ inline bool decodePacket(const std::string& payload, Packet& packet){
 }
 
 
-// 业务协议约定
+// 未使用的字段留空，账号和消息编号都用字符串
+// 账号请求的 id 可以留空，结果包沿用请求 id，metadata 为 ok 或 error，失败时 body 写原因
+// ready 只表示服务端就绪，不代表登录成功
+// request_code 的 body 为手机号，code_result 成功时 body 为包含有效时间的提示
+// register 的 body 用 packFields 依次存放手机号、验证码、昵称、密码
+// register_result 成功时 sender 为新账号编号，body 为提示，不自动登录
+// login 的 body 用 packFields 依次存放账号或手机号、密码
+// login_result 成功时 sender 为账号编号，recipient 为手机号，body 为昵称
+// logout 无需正文，logged_out 的 body 为退出或顶号提示
+
+// 私聊及回执的 id 始终为原消息编号，由发送端生成 UUID，超时重试沿用原编号
+// private_message 请求用 recipient 指定对方账号，body 放文字，服务端从会话取得 sender
+// 服务端转发时补全 sender 和 time，time 为首次保存时的 Unix 毫秒时间戳，用十进制字符串表示
+// message_ack 保存成功时 metadata 为 ok 并返回 time，拒绝时 metadata 为 error，body 写原因
+// message_delivered 和 message_read 由接收方带 id 发送，服务端核对身份后转发给原发送方
+// receipt_ack 由原发送方带 id 确认，metadata 填 message_delivered 或 message_read
+// sync_messages 无需正文，按登录账号补发原消息和未确认的回执，沿用原类型和编号
 namespace wire {
 inline constexpr auto Ready = "ready";                      // 服务端准备好，客户端可以连接
 inline constexpr auto Code = "request_code";                // 请求验证码
-inline constexpr auto CodeResult = "code_result";           // 返回验证码需求
+inline constexpr auto CodeResult = "code_result";           // 返回验证码申请结果
 inline constexpr auto Register = "register";                // 注册请求
 inline constexpr auto RegisterResult = "register_result";   // 返回注册结果
 inline constexpr auto Login = "login";                      // 请求登录
@@ -150,7 +166,7 @@ inline constexpr auto LoginResult = "login_result";         // 返回登录结�
 inline constexpr auto Logout = "logout";                    // 登出
 inline constexpr auto LoggedOut = "logged_out";             // 返回登出结果
 inline constexpr auto Chat = "private_message";             // 私聊消息
-inline constexpr auto Ack = "message_ack";                  // 服务端确认受到并接受消息
+inline constexpr auto Ack = "message_ack";                  // 服务端返回消息保存结果
 inline constexpr auto Delivered = "message_delivered";      // 消息已送达
 inline constexpr auto Read = "message_read";                // 消息已被读
 inline constexpr auto ReceiptAck = "receipt_ack";           // 确认收到送达和已读回执

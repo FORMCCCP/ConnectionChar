@@ -10,17 +10,18 @@ public:
     ~LocalMessageMapper();    // 对象销毁时关闭当前账号的数据库
 
 
-    // 登录成功后按账号编号打开本地库
-    void open(const std::string& accountId);
+    // 按账号编号打开或创建本地库，如 100000.db，打开失败返回 false
+    bool open(const std::string& accountId);
     void close();    // 退出、断线或切换账号时关闭连接，保留聊天记录
 
-    void save(const Message& message);    // 按消息编号保存消息，重复收到时只保留一条
+    // 新消息保存成功或已保存同一条消息时返回 true，重复消息不增加未读数
+    bool save(const Message& message);
 
     // 按消息编号查询，找到时写入 message 并返回 true
     bool find(const std::string& id, Message& message) const;
 
-    // 更新消息状态，serverTime 为 0 时保留原来的消息时间
-    void update(const std::string& id, MessageStatus status, std::int64_t serverTime = 0);
+    // 已达到目标状态也算成功，迟到的回执不回退状态，serverTime 为 0 时保留原时间
+    bool update(const std::string& id, MessageStatus status, std::int64_t serverTime = 0);
     bool markPending(const std::string& id);    // 仅将发送中的消息改为待确认，修改成功返回 true
 
     // 按时间从早到晚读取与指定账号的聊天记录

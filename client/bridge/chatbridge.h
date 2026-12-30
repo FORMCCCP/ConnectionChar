@@ -10,7 +10,7 @@ class ChatBridge : public QObject {
     Q_OBJECT
     // 是否连接(已连接/未连接)
     Q_PROPERTY(bool connected READ connected NOTIFY connectionStateChanged)
-    // 是否再连接中
+    // 是否正在连接
     Q_PROPERTY(bool connecting READ connecting NOTIFY connectionStateChanged)
     // 当前连接状态文字描述(已连接/未连接/连接中/连接失败)
     Q_PROPERTY(QString connectionStatus READ connectionStatus NOTIFY connectionStateChanged)
@@ -19,11 +19,11 @@ class ChatBridge : public QObject {
     Q_PROPERTY(QString accountId READ accountId NOTIFY stateChanged)
     // 账号昵称
     Q_PROPERTY(QString nickname READ nickname NOTIFY stateChanged)
-    // 当前会话好友的id
+    // 当前私聊对象的账号
     Q_PROPERTY(QString currentPeer READ currentPeer NOTIFY stateChanged)
     // 提示信息
     Q_PROPERTY(QString notice READ notice NOTIFY stateChanged)
-    // 等待账号操作结果(发送登录或登出的等待)
+    // 是否正在等待验证码、注册、登录或退出结果
     Q_PROPERTY(bool accountBusy READ accountBusy  NOTIFY stateChanged)
 
 
@@ -49,7 +49,6 @@ public:
     explicit ChatBridge(const QString& address, unsigned short port, QObject* parent = nullptr);
     ~ChatBridge() override;    // 销毁前取消网络回调
 
-    // 提交文字发送任务，返回 true 只表示已提交，送达需要等回执
     Q_INVOKABLE void retryConnection();    // 未连接时尝试连接服务器
     Q_INVOKABLE void disconnectServer();    // 请求断开当前连接
 
@@ -61,20 +60,28 @@ public:
     QString connectionStatus() const;    // 返回界面显示的连接状态文字
 
 
+    // 账号操作，验证码和注册结果的提示通过 notice 显示
+    Q_INVOKABLE void requestCode(const QString& phone);
+    Q_INVOKABLE void registerAccount(const QString& phone, const QString& code,
+                                     const QString& nickname, const QString& password);
     Q_INVOKABLE void login(const QString& id, const QString& password);
     Q_INVOKABLE void logout();
-     void requestCode(const QString& phone);    // 请求注册验证码
-     void registerAccount(const QString& phone, const QString& code, const QString& password);
-     void openConversation(const QString& peer);     // 请求打开与指定账号的会话
-     void retryMessage(const QString& id);           // 按消息编号请求重发
-     void markRead(const QString& id);               // 按消息编号请求标为已读
-     void registered(const QString& id);     // 注册成功后把新账号编号传给登录页
+
+    // 直接按对方账号打开私聊
+    Q_INVOKABLE void openConversation(const QString& peer);
+    // 提交成功才清空输入框，最终状态由消息列表显示
+    Q_INVOKABLE bool sendMessage(const QString& text);
+    Q_INVOKABLE void retryMessage(const QString& id);    // 使用原消息编号重试
+    Q_INVOKABLE void markRead(const QString& id);        // 只确认实际查看过的消息
+
 signals:
+    void registered(const QString& id);    // 注册成功后把新账号编号传给登录页
     void connectionStateChanged();          // 通知qml刷新连接状态
     void stateChanged();                    // 通知qml刷新账号、聊天对象和提示信息
 
 private:
-    void sendAccountRequest(const Packet& packet);  //向服务端发送账号操作请求
+    void sendAccountRequest(const Packet& packet);    // 向服务端发送账号操作请求
+    void showUnavailable(const char* text);           // 功能接入前显示临时提示
 
 //=============================================================================
     asio::io_context m_uiContext;

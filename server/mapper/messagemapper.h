@@ -12,17 +12,17 @@ public:
     // 按消息编号查找，找到时写入 message 并返回 true
     bool find(const std::string& id, Message& message) const;
 
-    // 保存一条私聊消息
-    void save(const Message& message);
+    // 新消息写入成功或同一消息重试返回 true，编号冲突或写入失败返回 false
+    bool save(const Message& message);
 
-    // 查询需要补发给该账号的消息，以及该账号尚未确认的回执
+    // 接收方补收未送达消息，发送方补收尚未确认的送达和已读回执
     std::vector<Message> pending(const std::string& account) const;
 
-    // 更新消息的送达或已读状态，避免迟到的回执使状态倒退
-    void advance(const std::string& id, MessageStatus status);
+    // 已达到或超过目标状态也算成功，迟到的回执不回退状态
+    bool advance(const std::string& id, MessageStatus status);
 
-    // 记录发送者已确认的回执状态，避免下次同步时重复补发
-    void confirmReceipt(const std::string& sender, const std::string& id, MessageStatus status);
+    // 记录原发送方已确认的最高回执状态，记录失败返回 false
+    bool confirmReceipt(const std::string& sender, const std::string& id, MessageStatus status);
 
 private:
     sqlite::Database m_messageConnection;  // 消息数据库连接句柄

@@ -130,3 +130,34 @@ void ChatBridge::logout(){
     if(m_accountBusy || !m_state.loggedIn()) return;
     sendAccountRequest(m_accountController.logout());
 }
+
+// 接入注册和私聊业务前，只更新提示，不发送请求
+void ChatBridge::showUnavailable(const char* text){
+    m_notice = text;
+    emit stateChanged();
+}
+
+void ChatBridge::requestCode(const QString&){
+    showUnavailable("验证码功能尚未完成");
+}
+
+void ChatBridge::registerAccount(const QString&, const QString&, const QString&, const QString&){
+    showUnavailable("注册功能尚未完成");
+}
+
+void ChatBridge::openConversation(const QString&){
+    showUnavailable("打开会话功能尚未完成");
+}
+
+bool ChatBridge::sendMessage(const QString&){
+    showUnavailable("发送消息功能尚未完成");
+    return false;
+}
+
+void ChatBridge::retryMessage(const QString&){
+    showUnavailable("消息重发功能尚未完成");
+}
+
+void ChatBridge::markRead(const QString&){
+    showUnavailable("已读回执功能尚未完成");
+}

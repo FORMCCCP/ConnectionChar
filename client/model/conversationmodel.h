@@ -7,10 +7,11 @@
 class ConversationModel : public QAbstractListModel{
 public:
     enum Role {
-        Peer = Qt::UserRole + 1,    // 好友账户
-        Preview,                    // 最后一条消息
-        Time,                       // 退后一条消息的时间
-        Unread };                   // 未读数
+        Peer = Qt::UserRole + 1,    // 对方账号
+        Preview,    // 最后一条消息的正文
+        Time,    // 最后一条消息的时间，单位为毫秒
+        Unread    // 未读数
+    };
 
     // 返回会话列表的行数
     int rowCount(const QModelIndex& parent = {}) const override;
