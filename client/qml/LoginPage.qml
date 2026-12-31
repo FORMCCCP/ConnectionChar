@@ -50,18 +50,18 @@ Item {
 
                     background: Rectangle {
                            radius: 9
-                           border.color: "#3E94E5"
+                           border.color: "#F1F3F6"
                            border.width: 2
 
-                           color: connectButton.down ? "#0092D1"
-                                : connectButton.hovered ? "#1CABE9"
-                                : "#1A81AD"
+                           color: connectButton.down ? "#C7DBFF"
+                                : connectButton.hovered ? "#DCE8FF"
+                                : "#EDF3FF"
                        }
 
                     contentItem: Text {
                         text: "重新连接"
                         font: connectButton.font
-                        color: connectButton.hovered ? "#07325A" : "#7CBCF8"
+                        color: connectButton.hovered ? "#214DBA" : "#2855C5"
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
