@@ -84,6 +84,7 @@ Item {
                 enabled: !chatQML.accountBusy
                 maximumLength: 32;
                 Layout.fillWidth: true
+                onAccepted: if(phonenumber.length !== 0)password.forceActiveFocus()
             }
 
             TextField {
@@ -93,7 +94,11 @@ Item {
                 maximumLength: 128
                 Layout.fillWidth: true
                 // 按回车登录
-                onAccepted: loginPage.submitLogin()
+                function confirmationFunction(){
+                    if(password.length !== 0)confirmation.forceActiveFocus()
+                }
+
+                onAccepted: loginPage.registration ? confirmationFunction() : loginPage.submitLogin()
             }
             TextField {
                 id: confirmation
@@ -103,6 +108,21 @@ Item {
                 maximumLength: 128
                 Layout.fillWidth: true
             }
+            RowLayout{
+                id:veriificationId
+                Layout.fillWidth: true
+                spacing: 20
+                visible: loginPage.registration
+                Label{
+                    text:"验证码"
+                }
+                TextField{
+                    id:veriificationField
+                    Layout.fillWidth: true
+                    placeholderText: "输入验证码"
+                }
+            }
+
             Label{
                 Layout.fillWidth: true
                 text: chatQML.notice
